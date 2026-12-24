@@ -1,0 +1,13 @@
+# Hardware pin configuration
+
+TEMPERATURE_PIN = 4
+FAN_PWM_PIN = 17
+FAN_TACH_PIN = 18
+
+# Physical control buttons
+BUTTON_MINUS_PIN = 5
+BUTTON_OK_PIN = 6
+BUTTON_PLUS_PIN = 7
+
+BUTTON_DEBOUNCE_MS = 35
+BUTTON_LONG_PRESS_MS = 800
