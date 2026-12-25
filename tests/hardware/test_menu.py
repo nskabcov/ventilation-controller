@@ -38,6 +38,7 @@ while True:
             percent = max(30, min(100, percent + action * 10))
             menu.dirty = True
 
+    menu.tick()
     if menu.dirty:
         menu.render(display, 19.5, percent, 2000)
 

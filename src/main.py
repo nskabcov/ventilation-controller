@@ -147,6 +147,7 @@ def main():
             menu.dirty = True
 
         # Update GUI state and redraw one changed row.
+        menu.tick()
         if menu.dirty:
             menu.render(display, temperature, percent, rpm)
 
