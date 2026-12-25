@@ -5,7 +5,7 @@ import ds18x20
 import onewire
 import st7789py
 
-from config import TEMPERATURE_PIN, FAN_PWM_PIN, FAN_TACH_PIN
+from config import TEMPERATURE_PIN, SUPPLY_TEMPERATURE_PIN, FAN_PWM_PIN, FAN_TACH_PIN
 from buttons import Buttons
 from display import Display
 from menu import Menu
@@ -63,8 +63,13 @@ def main():
         onewire.OneWire(Pin(TEMPERATURE_PIN))
     )
 
-    rom = None
-    temperature = None
+    supply_sensor = ds18x20.DS18X20(
+        onewire.OneWire(Pin(SUPPLY_TEMPERATURE_PIN))
+    )
+
+    sensors = [sensor, supply_sensor]
+    roms = [None, None]
+    temperatures = [None, None]
     rpm = None
 
     temp_pending = False
@@ -102,33 +107,35 @@ def main():
             ) >= 2000:
                 temp_request_at = now
 
-                try:
-                    if rom is None:
-                        devices = sensor.scan()
+                for i, device in enumerate(sensors):
+                    try:
+                        if roms[i] is None:
+                            found = device.scan()
+                            if len(found) != 1:
+                                raise RuntimeError("Expected one DS18B20")
+                            roms[i] = found[0]
 
-                        if len(devices) != 1:
-                            raise RuntimeError("Expected one DS18B20")
+                        device.convert_temp()
 
-                        rom = devices[0]
+                    except Exception:
+                        roms[i] = None
+                        temperatures[i] = None
 
-                    sensor.convert_temp()
-                    temp_started_at = ticks_ms()
-                    temp_pending = True
+                temp_started_at = ticks_ms()
+                temp_pending = True
+                menu.dirty = True
 
-                except Exception:
-                    rom = None
-                    temperature = None
-                    menu.dirty = True
-
-        # Read temperature without blocking.
+        # Read both sensors without blocking.
         elif ticks_diff(now, temp_started_at) >= 750:
             temp_pending = False
 
-            try:
-                temperature = sensor.read_temp(rom)
-            except Exception:
-                rom = None
-                temperature = None
+            for i, device in enumerate(sensors):
+                if roms[i] is not None:
+                    try:
+                        temperatures[i] = device.read_temp(roms[i])
+                    except Exception:
+                        roms[i] = None
+                        temperatures[i] = None
 
             menu.dirty = True
 
@@ -149,7 +156,7 @@ def main():
         # Update GUI state and redraw one changed row.
         menu.tick()
         if menu.dirty:
-            menu.render(display, temperature, percent, rpm)
+            menu.render(display, temperatures[0], percent, rpm, supply_temperature=temperatures[1])
 
         display.flush_one()
         sleep_ms(5)

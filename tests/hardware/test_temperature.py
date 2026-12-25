@@ -1,33 +1,41 @@
 from machine import Pin
+from config import TEMPERATURE_PIN, SUPPLY_TEMPERATURE_PIN
 import onewire
 import ds18x20
 import time
 import binascii
 
-TEMPERATURE_PIN = 4
+sensors = {
+    "EXT": ds18x20.DS18X20(
+        onewire.OneWire(Pin(TEMPERATURE_PIN))
+    ),
+    "SUP": ds18x20.DS18X20(
+        onewire.OneWire(Pin(SUPPLY_TEMPERATURE_PIN))
+    ),
+}
 
-ow = onewire.OneWire(Pin(TEMPERATURE_PIN))
-ds = ds18x20.DS18X20(ow)
+roms = {}
 
-roms = ds.scan()
+for name, sensor in sensors.items():
+    devices = sensor.scan()
+    if len(devices) != 1:
+        raise RuntimeError(name + ": expected one DS18B20")
 
-print("Sensors found:", len(roms))
-
-if not roms:
-    raise RuntimeError("DS18B20 not found")
-
-for rom in roms:
-    print("Sensor address:", binascii.hexlify(rom).decode())
+    roms[name] = devices[0]
+    print(name, binascii.hexlify(roms[name]).decode())
 
 try:
     while True:
-        ds.convert_temp()
+        for sensor in sensors.values():
+            sensor.convert_temp()
+
         time.sleep_ms(750)
 
-        for rom in roms:
-            temperature = ds.read_temp(rom)
-            print("Temperature: {:.2f} C".format(temperature))
+        for name, sensor in sensors.items():
+            value = sensor.read_temp(roms[name])
+            print("{}: {:.2f} C".format(name, value))
 
+        print("---")
         time.sleep_ms(1250)
 
 except KeyboardInterrupt:
